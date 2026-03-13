@@ -138,7 +138,7 @@ const SOURCE_LABELS = {
     "Our World in Data / Energy Institute Statistical Review of World Energy（煤炭产量，TWh）",
   owidElectricityGeneration: "Our World in Data / Ember / Energy Institute（发电量，TWh）",
   owidCerealProduction: "Our World in Data / FAOSTAT（粮食总产量，谷物口径，吨）",
-  bgsIronOreProduction: "BGS World Mineral Statistics（铁矿石产量，吨）",
+  bgsIronOreProduction: "BGS World Mineral Statistics（铁矿石产量，国际可比口径，吨）",
   bgsCopperMineProduction: "BGS World Mineral Statistics（铜矿产量，金属含量，吨）",
   bgsGoldProduction: "BGS World Mineral Statistics（黄金产量，吨）",
 };
@@ -1032,8 +1032,8 @@ const METRICS = {
     wbIndicators: [],
   },
   ironOreProduction: {
-    label: "铁矿石产量（吨）",
-    axisLabel: "铁矿石产量（吨）",
+    label: "铁矿石产量（国际可比口径，吨）",
+    axisLabel: "铁矿石产量（国际可比口径，吨）",
     imfIndicator: null,
     imfUnit: null,
     imfSourceLabel: SOURCE_LABELS.bgsIronOreProduction,
@@ -1272,7 +1272,7 @@ const IMF_DATAMAPPER_POPULATION_INDICATOR = "LP";
 const requestCache = new Map();
 const imfMetricCache = new Map();
 const LOCAL_DATA_CACHE_KEY = "gdpDashboardLocalDatasetV1";
-const LOCAL_DATA_CACHE_VERSION = 8;
+const LOCAL_DATA_CACHE_VERSION = 10;
 const POPULATION_CACHE_REQUIRED_2025_CODES = [
   "CHN",
   "HKG",
@@ -2978,6 +2978,9 @@ function loadSnapshotIntoState(snapshot) {
   }
 
   applyRussiaDisposableCalibration();
+  applyMacauDisposableEarlyYearCorrection();
+  applyJapanDisposableRecentYearCorrection();
+  applyChinaIronOreComparableSeriesCorrection();
 
   const snapshotCountryCodes = new Set(getSnapshotCountryCodes(snapshot));
   const missingCountryCodes = COUNTRIES.filter((country) => !snapshotCountryCodes.has(country.code)).map(
@@ -4027,6 +4030,50 @@ function applyDisposableRatioGuard() {
   return { warnings, adjustedPoints, ...calcMissingSummary("disposableIncome") };
 }
 
+function applyMacauDisposableEarlyYearCorrection() {
+  const warnings = [];
+  const valueSeries = state.byMetric.disposableIncome.get("MAC");
+  const sourceSeries = state.sourceByMetric.disposableIncome.get("MAC");
+  if (!valueSeries || !sourceSeries) {
+    return { warnings, clearedYears: 0, ...calcMissingSummary("disposableIncome") };
+  }
+
+  let firstAnchorYear = null;
+  YEARS.forEach((year) => {
+    if (Number.isInteger(firstAnchorYear)) return;
+    const value = valueSeries.get(year);
+    const source = sourceSeries.get(year) || "";
+    if (!isFiniteNumber(value)) return;
+    if (source.includes(SOURCE_LABELS.disposableAnchorInterpolated)) return;
+    firstAnchorYear = year;
+  });
+
+  if (!Number.isInteger(firstAnchorYear)) {
+    return { warnings, clearedYears: 0, ...calcMissingSummary("disposableIncome") };
+  }
+
+  let clearedYears = 0;
+  YEARS.forEach((year) => {
+    if (year >= firstAnchorYear) return;
+    const value = valueSeries.get(year);
+    const source = sourceSeries.get(year) || "";
+    if (!isFiniteNumber(value)) return;
+    if (!source.includes(SOURCE_LABELS.disposableAnchorInterpolated)) return;
+
+    valueSeries.set(year, null);
+    sourceSeries.set(year, "");
+    clearedYears += 1;
+  });
+
+  if (clearedYears > 0) {
+    warnings.push(
+      `澳门可支配收入已移除 ${clearedYears} 个首个锚点前的插值点（${firstAnchorYear} 年前）。`,
+    );
+  }
+
+  return { warnings, clearedYears, ...calcMissingSummary("disposableIncome") };
+}
+
 function applyJapanDisposableRecentYearCorrection() {
   const warnings = [];
   const valueSeries = state.byMetric.disposableIncome.get("JPN");
@@ -4054,6 +4101,39 @@ function applyJapanDisposableRecentYearCorrection() {
   }
 
   return { warnings, clearedYears, ...calcMissingSummary("disposableIncome") };
+}
+
+function applyChinaIronOreComparableSeriesCorrection() {
+  const warnings = [];
+  const valueSeries = state.byMetric.ironOreProduction.get("CHN");
+  const sourceSeries = state.sourceByMetric.ironOreProduction.get("CHN");
+  if (!valueSeries || !sourceSeries) {
+    return { warnings, clearedYears: 0, ...calcMissingSummary("ironOreProduction") };
+  }
+
+  const firstComparableYear = 2018;
+  let clearedYears = 0;
+
+  YEARS.forEach((year) => {
+    if (year >= firstComparableYear) return;
+
+    const value = valueSeries.get(year);
+    const source = sourceSeries.get(year) || "";
+    if (!isFiniteNumber(value)) return;
+    if (!source.includes("BGS World Mineral Statistics")) return;
+
+    valueSeries.set(year, null);
+    sourceSeries.set(year, "");
+    clearedYears += 1;
+  });
+
+  if (clearedYears > 0) {
+    warnings.push(
+      `中国铁矿石产量已隐藏 ${clearedYears} 个 2018 年前的混合口径年份，避免将原矿与国际可比口径串接成同一条曲线。`,
+    );
+  }
+
+  return { warnings, clearedYears, ...calcMissingSummary("ironOreProduction") };
 }
 
 async function loadMaddisonPppFallback() {
@@ -6160,6 +6240,7 @@ async function init() {
     const leverageSupplementSummary = applyLeverageRatioSupplement();
     const monetarySupplementSummary = applyMonetarySupplement();
     const resourceSupplementSummary = applyResourceSupplement();
+    const chinaIronOreCorrectionSummary = applyChinaIronOreComparableSeriesCorrection();
     const socialFinancingSummary = deriveSocialFinancingFromLeverageAndGdp();
 
     buildChart();
@@ -6256,6 +6337,7 @@ async function init() {
     const taiwanOverrideSummary = await applyTaiwanDgbasDisposableOverride();
     applyDisposableAnchorInterpolation();
     const russiaCalibrationSummary = applyRussiaDisposableCalibration();
+    const macauDisposableCorrectionSummary = applyMacauDisposableEarlyYearCorrection();
     const disposableGuardSummary = applyDisposableRatioGuard();
     const japanDisposableCorrectionSummary = applyJapanDisposableRecentYearCorrection();
     applyUsaTradePre1970Fallback();
@@ -6271,6 +6353,7 @@ async function init() {
     const leverageSupplementSummary = applyLeverageRatioSupplement();
     const monetarySupplementSummary = applyMonetarySupplement();
     const resourceSupplementSummary = applyResourceSupplement();
+    const chinaIronOreCorrectionSummary = applyChinaIronOreComparableSeriesCorrection();
     const socialFinancingSummary = deriveSocialFinancingFromLeverageAndGdp();
     const nominalAfterTaiwanGdp = calcMissingSummary("nominal");
     const pppAfterTaiwanGdp = calcMissingSummary("ppp");
@@ -6348,6 +6431,7 @@ async function init() {
     disposableSummary.warnings.push(...usaOverrideSummary.warnings);
     disposableSummary.warnings.push(...taiwanOverrideSummary.warnings);
     disposableSummary.warnings.push(...russiaCalibrationSummary.warnings);
+    disposableSummary.warnings.push(...macauDisposableCorrectionSummary.warnings);
     disposableSummary.warnings.push(...disposableGuardSummary.warnings);
     disposableSummary.warnings.push(...japanDisposableCorrectionSummary.warnings);
 
@@ -6376,6 +6460,7 @@ async function init() {
       ...fertilitySummary.warnings,
       ...militarySummary.warnings,
       ...fiscalRevenueSummary.warnings,
+      ...chinaIronOreCorrectionSummary.warnings,
     ];
     const baseStatus = summarizeStatus(
       nominalSummary,
