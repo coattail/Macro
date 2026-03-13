@@ -1,6 +1,6 @@
 # Macro Dashboard（宏观对比平台）
 
-[![每周自动更新](https://github.com/Sunny-1991/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml/badge.svg)](https://github.com/Sunny-1991/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml)
+[![每周自动更新](https://github.com/coattail/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml/badge.svg)](https://github.com/coattail/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml)
 [![Readme English](https://img.shields.io/badge/README-English-blue)](./README.md)
 
 一个面向多国家、长周期（1960–2025）的宏观数据对比平台，支持本地快照秒开与每周自动核查更新。

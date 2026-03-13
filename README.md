@@ -1,6 +1,6 @@
 # Macro Dashboard
 
-[![Weekly Data Refresh](https://github.com/Sunny-1991/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml/badge.svg)](https://github.com/Sunny-1991/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml)
+[![Weekly Data Refresh](https://github.com/coattail/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml/badge.svg)](https://github.com/coattail/Macro-Dashboard/actions/workflows/weekly-data-refresh.yml)
 [![View Chinese README](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-blue)](./README.zh-CN.md)
 
 A lightweight macro dashboard for multi-country, long-range comparison (1960–2025), with fast local snapshot loading and automated weekly data checks.
