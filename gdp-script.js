@@ -24,6 +24,7 @@ const COUNTRY_CODES_TILDE = COUNTRIES.map((country) => country.code).join("~");
 const WORLD_BANK_CODES = COUNTRIES.filter((country) => country.code !== "TWN").map(
   (country) => country.code,
 );
+const DEFAULT_VISIBLE_COUNTRY_CODES = ["CHN", "USA", "JPN"];
 
 const SOURCE_LABELS = {
   worldBank: "World Bank",
@@ -1145,7 +1146,7 @@ const state = {
   sliderUi: null,
   statusMessage: "",
   statusIsError: false,
-  visibleCountries: new Set(COUNTRIES.map((country) => country.code)),
+  visibleCountries: new Set(DEFAULT_VISIBLE_COUNTRY_CODES),
   byMetric: {
     nominal: new Map(),
     ppp: new Map(),
